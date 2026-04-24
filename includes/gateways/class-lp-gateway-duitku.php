@@ -205,6 +205,20 @@ if (!class_exists('LP_Gateway_Abstract')) {
             $order->update_status(LP_ORDER_PENDING);
             $order->add_note(__('Invoice Duitku dibuat, menunggu pembayaran.', 'vd-learn-press-duitku'));
 
+            // Static +7 hours from current time (per request).
+            $base_ts = current_time('timestamp', true);
+            $ts_plus_7 = $base_ts + (7 * HOUR_IN_SECONDS);
+            $now_local = gmdate('Y-m-d H:i:s', $ts_plus_7);
+            $now_gmt = gmdate('Y-m-d H:i:s', $ts_plus_7);
+            wp_update_post(array(
+                'ID'                => $order_id,
+                'edit_date'         => true,
+                'post_date'         => $now_local,
+                'post_date_gmt'     => $now_gmt,
+                'post_modified'     => $now_local,
+                'post_modified_gmt' => $now_gmt,
+            ));
+
             return array(
                 'result'            => 'success',
                 'duitku_reference'  => $reference,
