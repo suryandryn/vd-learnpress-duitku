@@ -9,6 +9,7 @@
   window.lpCheckout.__vdDuitkuPatched = true;
 
   var loadPromise = null;
+  var redirectFlowStarted = false;
 
   function getConfig() {
     return window.vdDuitkuPopup || {};
@@ -103,14 +104,71 @@
         }
       }
 
+      function redirectTo(url) {
+        if (!url) {
+          return;
+        }
+
+        window.location.href = url;
+      }
+
+      function getFallbackUrl() {
+        var conf = getConfig();
+        return conf.fallbackUrl || '/courses/';
+      }
+
+      function requestRedirectTarget(duitkuReference) {
+        var conf = getConfig();
+        if (!conf.restUrl || !duitkuReference) {
+          return Promise.reject(new Error('Redirect endpoint config missing'));
+        }
+
+        return fetch(conf.restUrl, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-WP-Nonce': conf.nonce || ''
+          },
+          body: JSON.stringify({
+            duitku_reference: duitkuReference
+          })
+        }).then(function (resp) {
+          if (!resp.ok) {
+            throw new Error('Failed to fetch redirect target');
+          }
+
+          return resp.json();
+        });
+      }
+
+      function startRedirectFlow(duitkuReference) {
+        if (redirectFlowStarted) {
+          return;
+        }
+        redirectFlowStarted = true;
+
+        requestRedirectTarget(duitkuReference)
+          .then(function (json) {
+            var data = json && typeof json === 'object' ? (json.data || json) : {};
+            var targetUrl = data && data.redirect_url ? data.redirect_url : getFallbackUrl();
+            redirectTo(targetUrl);
+          })
+          .catch(function () {
+            redirectTo(getFallbackUrl());
+          });
+      }
+
       checkout.process(reference, {
         defaultLanguage: lang,
         successEvent: function (result) {
+          var paidReference = (result && result.reference) || reference;
+
           if (cfg && typeof cfg.onSuccess === 'function') {
             cfg.onSuccess(result);
-          } else {
-            showMessage('success', 'Pembayaran berhasil.');
           }
+
+          startRedirectFlow(paidReference);
         },
         pendingEvent: function (result) {
           if (cfg && typeof cfg.onPending === 'function') {
@@ -130,7 +188,7 @@
           if (cfg && typeof cfg.onClose === 'function') {
             cfg.onClose(result);
           } else {
-            showMessage('warning', 'Pembayaran belum diselesaikan.');
+            showMessage('info', 'Menunggu pembayaran.');
           }
         }
       });

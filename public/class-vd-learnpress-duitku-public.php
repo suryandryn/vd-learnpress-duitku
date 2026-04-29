@@ -33,18 +33,26 @@ class VD_Learnpress_Duitku_Public {
         }
 
         $script_src = $this->get_duitku_pop_script();
+        $rest_url = rest_url('vd-lp-duitku/v1/redirect-target');
+        $rest_nonce = wp_create_nonce('wp_rest');
+        $fallback_url = home_url('/courses/');
+        $script_version = $this->version;
+        $script_path = plugin_dir_path(__FILE__) . 'js/vd-duitku-popup.js';
+        if (file_exists($script_path)) {
+            $script_version = $this->version . '.' . filemtime($script_path);
+        }
 
         wp_enqueue_script(
             'vd-duitku-popup',
             plugin_dir_url(__FILE__) . 'js/vd-duitku-popup.js',
             array('lp-checkout'),
-            $this->version,
+            $script_version,
             true
         );
 
         wp_add_inline_script(
             'vd-duitku-popup',
-            'window.vdDuitkuPopup=window.vdDuitkuPopup||{};window.vdDuitkuPopup.language="id";window.vdDuitkuPopup.scriptSrc=' . wp_json_encode($script_src) . ';',
+            'window.vdDuitkuPopup=window.vdDuitkuPopup||{};window.vdDuitkuPopup.language="id";window.vdDuitkuPopup.scriptSrc=' . wp_json_encode($script_src) . ';window.vdDuitkuPopup.restUrl=' . wp_json_encode($rest_url) . ';window.vdDuitkuPopup.nonce=' . wp_json_encode($rest_nonce) . ';window.vdDuitkuPopup.fallbackUrl=' . wp_json_encode($fallback_url) . ';',
             'before'
         );
     }
